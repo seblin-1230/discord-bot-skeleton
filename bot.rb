@@ -7,6 +7,9 @@ token = File.read("token.txt").strip
 bot = Discordrb::Bot.new(token: token, intents: [:server_messages])
 book = QuoteBook.new
 
+active_vote = false
+active_vote_votes = {}
+
 bot.message(content: "!hej") do |event|
   event.respond("Hej #{event.user.name}!")
 end
@@ -54,6 +57,52 @@ bot.message(content: "!quote") do |event|
     else
       event.respond("Quote book is empty")
     end
+end
+
+bot.message(start_with: "!omröstning") do |event|
+  if active_vote then
+    event.respond("Cannot start a vote while one is already active")
+    break
+  end
+
+  split = event.content.sub("!omröstning", "").strip.split("; ")
+  if split.length < 3 then
+    event.respond("Incorrect usage, correct format: \"!omröstning [title]; [option 1]; [option 2]; ... [option n]\"")
+    break
+  end
+
+  response = ""
+  split.each_with_index do |element, i|
+    if i == 0 then 
+      response += element 
+      next
+    end
+
+    response += "\n#{i.to_s}: #{element}"
+    active_vote_votes[i.to_s] = 0
+  end
+  response += "\nVoting is active!"
+
+  active_vote = true
+
+  event.respond(response)
+end
+
+bot.message(start_with: "!vote") do |event|
+   if !active_vote then
+    event.respond("No active vote to vote in")
+    break
+   end
+
+  choice = event.content.sub("!vote", "").strip
+  if active_vote_votes[choice] == nil then
+    event.respond("#{choice} is not an option in this vote. \nValid options: #{active_vote_votes.keys.to_s.delete_prefix("[").delete_sufix("]")}")
+    break
+  end
+
+  active_vote_votes[choice] += 1
+
+  
 end
 
 bot.run
